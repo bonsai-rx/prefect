@@ -61,6 +61,17 @@ public class CSharpProjectValidationRuleTests
     }
 
     [TestMethod]
+    public void Validate_NestedProject_IsSkipped()
+    {
+        // A project file inside the folder of another project is template content and is not validated.
+        using ValidationFixture fixture = new();
+        fixture.WriteRepositoryFile("src/Example/Example.csproj", Project("net472"));
+        fixture.WriteRepositoryFile("src/Example/content/Template/Template.csproj", Project("net9.0"));
+
+        ValidationAssert.Passes(fixture.Validate(new CSharpProjectValidationRule()));
+    }
+
+    [TestMethod]
     public void Validate_MissingFramework_Fails()
     {
         // A project without a target framework fails.

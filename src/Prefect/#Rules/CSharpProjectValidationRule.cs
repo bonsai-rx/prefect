@@ -97,7 +97,7 @@ internal sealed class CSharpProjectValidationRule : Rule
     {
         StringBuilder errors = new();
 
-        foreach (string projectFilePath in repo.EnumerateFiles("*.csproj"))
+        foreach (string projectFilePath in repo.EnumerateProjectFiles("*.csproj"))
         {
             string projectName = Path.GetFileNameWithoutExtension(projectFilePath);
             bool isTestProject = projectName.EndsWith(".Tests");

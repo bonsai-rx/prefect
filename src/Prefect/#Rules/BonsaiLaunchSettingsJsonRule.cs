@@ -27,7 +27,7 @@ internal sealed class BonsaiLaunchSettingsJsonRule : Rule
 
     private IEnumerable<string> EnumerateLaunchJsonPaths(Repo repo)
     {
-        foreach (string projectFilePath in repo.EnumerateFiles("*.csproj"))
+        foreach (string projectFilePath in repo.EnumerateProjectFiles("*.csproj"))
         {
             // Don't care about tests
             if (projectFilePath.EndsWith(".Tests.csproj", StringComparison.OrdinalIgnoreCase))
