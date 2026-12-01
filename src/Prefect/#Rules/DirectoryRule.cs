@@ -14,10 +14,12 @@ internal sealed class DirectoryRule : Rule
     public override string? Validate(Repo repo)
     {
         string fullPath = repo.GetFullPath(RelativePath, out string repoRelativePath);
-        if (Directory.Exists(fullPath))
+        if (repo.ExistsWithExactCase(repoRelativePath, isDirectory: true))
             return null;
 
-        return $"Directory '{repoRelativePath}' not found.";
+        return Directory.Exists(fullPath)
+            ? $"Directory '{repoRelativePath}' not found, but a path differing only in case exists."
+            : $"Directory '{repoRelativePath}' not found.";
     }
 
     public override bool Fixup(Repo repo)

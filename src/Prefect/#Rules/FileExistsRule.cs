@@ -13,7 +13,14 @@ internal class FileExistsRule : FileRule
     { }
 
     protected override string? Validate(Repo repo, string fullFilePath, string relativeFilePath)
-        => File.Exists(fullFilePath) ? null : $"File '{relativeFilePath}' must exist.";
+    {
+        if (repo.ExistsWithExactCase(relativeFilePath, isDirectory: false))
+            return null;
+
+        return File.Exists(fullFilePath)
+            ? $"File '{relativeFilePath}' must exist, but a path differing only in case was found."
+            : $"File '{relativeFilePath}' must exist.";
+    }
 
     protected override bool Fixup(Repo repo, string fullFilePath, string relativeFilePath)
     {

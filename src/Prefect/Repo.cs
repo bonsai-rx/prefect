@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Enumeration;
+using System.Linq;
 using System.Text.RegularExpressions;
 using GitRepository = LibGit2Sharp.Repository;
 
@@ -17,6 +18,9 @@ internal sealed partial class Repo
     public string ProjectName { get; }
     public bool HasValidProjectName { get; }
 
+    private readonly HashSet<string> trackedPaths = new(StringComparer.Ordinal);
+    private readonly HashSet<string> trackedPathsIgnoringCase = new(StringComparer.OrdinalIgnoreCase);
+
     public Repo(string rootPath, TemplateKind kind, string? projectName)
     {
         RootPath = rootPath;
@@ -25,6 +29,19 @@ internal sealed partial class Repo
         Git = new GitRepository(rootPath);
         if (Git.Info.IsBare)
             throw new NotSupportedException("Bare Git repositories are not supported.");
+
+        foreach (LibGit2Sharp.IndexEntry entry in Git.Index)
+        {
+            string path = entry.Path.Replace('\\', '/');
+            for (int separator = path.IndexOf('/'); separator >= 0; separator = path.IndexOf('/', separator + 1))
+            {
+                trackedPaths.Add(path[..separator]);
+                trackedPathsIgnoringCase.Add(path[..separator]);
+            }
+
+            trackedPaths.Add(path);
+            trackedPathsIgnoringCase.Add(path);
+        }
 
         if (projectName is null)
         {
@@ -73,6 +90,38 @@ internal sealed partial class Repo
 
     public string GetFullPath(string relativeReferencePath)
         => GetFullPath(relativeReferencePath, out _);
+
+    /// <summary>
+    /// Checks whether a file or directory exists with exactly the specified case.
+    /// </summary>
+    /// <remarks>
+    /// Uses the casing recorded by Git for tracked paths, and the file system casing otherwise.
+    /// </remarks>
+    public bool ExistsWithExactCase(string relativePath, bool isDirectory)
+    {
+        string fullPath = Path.Combine(RootPath, relativePath);
+        if (trackedPathsIgnoringCase.Contains(relativePath))
+            return trackedPaths.Contains(relativePath)
+                && (isDirectory ? Directory.Exists(fullPath) : File.Exists(fullPath));
+
+        EnumerationOptions options = new() { MatchCasing = MatchCasing.CaseSensitive };
+        string[] names = relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string currentPath = RootPath;
+        for (int i = 0; i < names.Length; i++)
+        {
+            IEnumerable<string> matches = i == names.Length - 1 && !isDirectory
+                ? Directory.EnumerateFiles(currentPath, names[i], options)
+                : Directory.EnumerateDirectories(currentPath, names[i], options);
+
+            string? match = matches.FirstOrDefault();
+            if (match is null)
+                return false;
+
+            currentPath = match;
+        }
+
+        return true;
+    }
 
     private IEnumerable<string> EnumerateFilesImpl(string basePath, string searchPattern, SearchOption searchOption = SearchOption.AllDirectories)
     {

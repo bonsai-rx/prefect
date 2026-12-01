@@ -63,6 +63,53 @@ public class RulesetTests
     }
 
     [TestMethod]
+    public void FileExists_ExactCasingTracked_Passes()
+    {
+        // A tracked file with the same casing as its template path passes.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("docs/README.md");
+        fixture.WriteRepositoryFile("docs/README.md", "# Example");
+        fixture.StageRepositoryFiles();
+
+        ValidationAssert.Passes(fixture.Validate(ProjectName));
+    }
+
+    [TestMethod]
+    public void FileExists_DifferentCasingUntracked_Fails()
+    {
+        // An untracked file whose folder differs in case from the template path fails.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("docs/README.md");
+        fixture.WriteRepositoryFile("Docs/README.md", "# Example");
+
+        ValidationAssert.FailsStartingWith(fixture.Validate(ProjectName), "File 'docs/README.md' must exist");
+    }
+
+    [TestMethod]
+    public void FileExists_DifferentCasingTracked_Fails()
+    {
+        // A folder renamed in the file system to the template casing fails while Git records the old casing.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("docs/README.md");
+        fixture.WriteRepositoryFile("Docs/README.md", "# Example");
+        fixture.StageRepositoryFiles();
+        fixture.RenameRepositoryDirectory("Docs", "docs");
+
+        ValidationAssert.Fails(fixture.Validate(ProjectName), "File 'docs/README.md' must exist, but a path differing only in case was found.");
+    }
+
+    [TestMethod]
+    public void Directory_DifferentCasing_Fails()
+    {
+        // A folder that differs in case from the template folder fails.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("docs/README.md");
+        fixture.WriteRepositoryFile("Docs/README.md", "# Example");
+
+        ValidationAssert.FailsStartingWith(fixture.Validate(ProjectName), "Directory 'docs' not found");
+    }
+
+    [TestMethod]
     public void Directory_MissingDirectory_Fails()
     {
         // A template folder missing from the repository is reported as missing.

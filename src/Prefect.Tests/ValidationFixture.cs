@@ -32,6 +32,21 @@ internal sealed class ValidationFixture : IDisposable
     public void CreateRepositoryDirectory(string relativePath)
         => Directory.CreateDirectory(Path.Combine(RepositoryPath, relativePath));
 
+    public void StageRepositoryFiles()
+    {
+        using Repository repository = new(RepositoryPath);
+        Commands.Stage(repository, "*");
+    }
+
+    public void RenameRepositoryDirectory(string relativePath, string newName)
+    {
+        string sourcePath = Path.Combine(RepositoryPath, relativePath);
+        string temporaryPath = sourcePath + ".rename";
+        string targetPath = Path.Combine(Path.GetDirectoryName(sourcePath)!, newName);
+        Directory.Move(sourcePath, temporaryPath);
+        Directory.Move(temporaryPath, targetPath);
+    }
+
     public IReadOnlyList<string> Validate(string? projectName = null)
     {
         Ruleset rules = new(TemplatePath);
