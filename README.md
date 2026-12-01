@@ -9,13 +9,13 @@ Everything here is still in rough prototype state, but these were the main tools
 ## Usage
 
 ```
-prefect <reference-template> [repo ...] [--skip repo] [--interactive] [--auto-fix] [--project-name name]
+prefect [repo ...] --template path [path ...] [--skip repo] [--interactive] [--auto-fix] [--project-name name]
 ```
 
 ### Arguments and flags
 
-#### `<reference-template>`
-Required path to the reference template to use for validaiton (see detailed description below.)
+#### `--template path [path ...]`
+Required paths to the layers of the reference template to use for validation (see detailed description below.) Several layers can follow a single `--template`, after the repositories to validate, or `--template` can be repeated for each layer.
 
 #### `[repo ...]`
 The repository or set of repositories to validate. Multiple can be specified.
@@ -39,6 +39,12 @@ Overrides the project name instead of using automatic detection, cannot be used 
 Prefect performs validation against a directory tree used as the reference template.
 
 For each file and directory in the tree, Prefect will validate the file exists in the target and, for files which have contents, Prefect will also validate that the contents match. Reference templates may also contain additional configuration files to control Prefect's behavior, as described in detail below.
+
+### Template layers
+
+A reference template can be split into several layers, all specified after `--template`. Prefect validates against the union of the layers, and the configuration files of a layer apply only to the files of that layer.
+
+A file provided by two layers is an error, as is a path required by one layer and listed in `.prefect-must-not-exist` by another. A directory may be present in several layers. Layers which declare a template kind must all declare the same one.
 
 ### Template configuration files
 

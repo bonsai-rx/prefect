@@ -60,10 +60,16 @@ namespace Prefect
             string postHelpText =
                 $"""
         Reference template:
-            A path to a directory tree to be used as the reference template.
-            For each file and directory in the tree, Prefect will validate the file exists in the target.
+            One or more directory trees to be used as the layers of the reference template, all specified after `--template`.
+            For each file and directory in the layers, Prefect will validate the file exists in the target.
             For files which have contents, Prefect will also validate that the contents match.
-            Reference templates may also contain additional configuration files to control Prefect's behavior, as described in detail below.
+            Each layer may also contain additional configuration files to control Prefect's behavior, as described in detail below.
+            The configuration files of a layer apply only to the files of that layer.
+
+        Template layers:
+            A file provided by two layers is an error, as is a path required by one layer and listed in `.prefect-must-not-exist` by another.
+            A directory may be present in several layers.
+            Layers which declare a template kind must all declare the same one.
 
         Template configuration files:
             .prefect-template-kind

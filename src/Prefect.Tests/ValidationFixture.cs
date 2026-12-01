@@ -26,6 +26,9 @@ internal sealed class ValidationFixture : IDisposable
     public void WriteTemplateFile(string relativePath, string contents = "")
         => WriteFile(TemplatePath, relativePath, contents);
 
+    public void WriteLayerFile(string layer, string relativePath, string contents = "")
+        => WriteFile(GetLayerPath(layer), relativePath, contents);
+
     public void WriteRepositoryFile(string relativePath, string contents = "")
         => WriteFile(RepositoryPath, relativePath, contents);
 
@@ -48,8 +51,13 @@ internal sealed class ValidationFixture : IDisposable
     }
 
     public IReadOnlyList<string> Validate(string? projectName = null)
+        => Validate(new Ruleset([TemplatePath]), projectName);
+
+    public IReadOnlyList<string> Validate(IReadOnlyList<string> layers, string? projectName = null)
+        => Validate(new Ruleset(layers.Select(GetLayerPath).ToList()), projectName);
+
+    private IReadOnlyList<string> Validate(Ruleset rules, string? projectName)
     {
-        Ruleset rules = new(TemplatePath);
         Repo repo = new(RepositoryPath, rules.Kind, projectName);
         try
         {
@@ -90,6 +98,9 @@ internal sealed class ValidationFixture : IDisposable
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }
+
+    private string GetLayerPath(string layer)
+        => Path.Combine(rootPath, "layers", layer);
 
     private static void WriteFile(string basePath, string relativePath, string contents)
     {
