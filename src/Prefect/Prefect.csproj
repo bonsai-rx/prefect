@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <AdditionalFiles Include="BannedSymbols.txt" />
+    <InternalsVisibleTo Include="Prefect.Tests" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="LibGit2Sharp" Version="0.31.0" />

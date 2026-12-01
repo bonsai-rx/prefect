@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Prefect", "src\Prefect\Pref
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ForeachRepo", "src\ForeachRepo\ForeachRepo.csproj", "{81BF73B7-3E82-905F-7E66-432470152377}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Prefect.Tests", "src\Prefect.Tests\Prefect.Tests.csproj", "{7BD63D87-22C3-4CA6-9B56-E4B8E50EFDA7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -21,6 +23,10 @@ Global
 		{81BF73B7-3E82-905F-7E66-432470152377}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{81BF73B7-3E82-905F-7E66-432470152377}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{81BF73B7-3E82-905F-7E66-432470152377}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7BD63D87-22C3-4CA6-9B56-E4B8E50EFDA7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7BD63D87-22C3-4CA6-9B56-E4B8E50EFDA7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7BD63D87-22C3-4CA6-9B56-E4B8E50EFDA7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7BD63D87-22C3-4CA6-9B56-E4B8E50EFDA7}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
