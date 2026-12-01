@@ -1,0 +1,109 @@
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+namespace Prefect.Tests;
+
+[TestClass]
+public class RulesetTests
+{
+    const string ProjectName = "Example";
+
+    [TestMethod]
+    public void FileContent_MatchingFile_Passes()
+    {
+        // A repository file identical to its template file passes the content check.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("config.json", "{}");
+        fixture.WriteRepositoryFile("config.json", "{}");
+
+        ValidationAssert.Passes(fixture.Validate(ProjectName));
+    }
+
+    [TestMethod]
+    public void FileContent_DifferentFile_Fails()
+    {
+        // A repository file that differs from its template file fails the content check.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("config.json", "{}");
+        fixture.WriteRepositoryFile("config.json", "[]");
+
+        ValidationAssert.Fails(fixture.Validate(ProjectName), "Contents of 'config.json' do not match the reference.");
+    }
+
+    [TestMethod]
+    public void FileContent_MissingFile_Fails()
+    {
+        // A template file missing from the repository is reported as missing.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("config.json", "{}");
+
+        ValidationAssert.Fails(fixture.Validate(ProjectName), "File 'config.json' must exist.");
+    }
+
+    [TestMethod]
+    public void IgnoredContent_DifferentFile_Passes()
+    {
+        // A file listed in .prefect-ignore-content only needs to exist, whatever its contents.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile(".prefect-ignore-content", "config.json");
+        fixture.WriteTemplateFile("config.json", "{}");
+        fixture.WriteRepositoryFile("config.json", "[]");
+
+        ValidationAssert.Passes(fixture.Validate(ProjectName));
+    }
+
+    [TestMethod]
+    public void EmptyTemplateFile_DifferentFile_Passes()
+    {
+        // An empty template file only requires the file to exist in the repository.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("device.yml");
+        fixture.WriteRepositoryFile("device.yml", "device: Example");
+
+        ValidationAssert.Passes(fixture.Validate(ProjectName));
+    }
+
+    [TestMethod]
+    public void Directory_MissingDirectory_Fails()
+    {
+        // A template folder missing from the repository is reported as missing.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("docs/README.md");
+
+        ValidationAssert.Fails(fixture.Validate(ProjectName), "Directory 'docs' not found.");
+    }
+
+    [TestMethod]
+    public void MustNotExist_PresentFile_Fails()
+    {
+        // A file listed in .prefect-must-not-exist fails when the repository contains it.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile(".prefect-must-not-exist", "README.md");
+        fixture.WriteRepositoryFile("README.md", "# Example");
+
+        ValidationAssert.Fails(fixture.Validate(ProjectName), "File 'README.md' must not exist.");
+    }
+
+    [TestMethod]
+    public void InterpolatedFile_ProjectName_MatchesContents()
+    {
+        // An interpolated file matches once the project name replaces $PROJECT$ in its path and contents.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile(".prefect-interpolated-files", "$PROJECT$.yml");
+        fixture.WriteTemplateFile("$PROJECT$.yml", "name: $PROJECT$");
+        fixture.WriteRepositoryFile("Example.yml", "name: Example");
+
+        ValidationAssert.Passes(fixture.Validate(ProjectName));
+    }
+
+    [TestMethod]
+    public void InterpolatedFile_DifferentProjectName_Fails()
+    {
+        // An interpolated file that refers to a different project fails the content check.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile(".prefect-interpolated-files", "$PROJECT$.yml");
+        fixture.WriteTemplateFile("$PROJECT$.yml", "name: $PROJECT$");
+        fixture.WriteRepositoryFile("Example.yml", "name: Other");
+
+        ValidationAssert.Fails(fixture.Validate(ProjectName), "Contents of 'Example.yml' do not match the reference.");
+    }
+}

@@ -26,12 +26,15 @@ internal sealed partial class Repo
         if (Git.Info.IsBare)
             throw new NotSupportedException("Bare Git repositories are not supported.");
 
-        string mainSolutionFolder = kind != TemplateKind.HarpTech ? "" : "Interface";
-        foreach (string solutionFile in EnumerateFiles(mainSolutionFolder, "*.sln", SearchOption.TopDirectoryOnly))
+        if (projectName is null)
         {
-            string solutionName = Path.GetFileNameWithoutExtension(solutionFile);
-            if (projectName is null || projectName.Length > solutionName.Length)
-                projectName = solutionName;
+            string mainSolutionFolder = kind != TemplateKind.HarpTech ? "" : "Interface";
+            foreach (string solutionFile in EnumerateFiles(mainSolutionFolder, "*.sln", SearchOption.TopDirectoryOnly))
+            {
+                string solutionName = Path.GetFileNameWithoutExtension(solutionFile);
+                if (projectName is null || projectName.Length > solutionName.Length)
+                    projectName = solutionName;
+            }
         }
 
         ProjectName = projectName ?? "UNKNOWN";
