@@ -171,6 +171,28 @@ internal sealed partial class Repo
     public IEnumerable<string> EnumerateFiles(SearchOption searchOption = SearchOption.AllDirectories)
         => EnumerateFiles("*", searchOption);
 
+    /// <summary>
+    /// Returns the project files that match the specified search pattern, skipping any file inside the
+    /// folder of another C# or C++ project.
+    /// </summary>
+    public IEnumerable<string> EnumerateProjectFiles(string searchPattern)
+    {
+        HashSet<string> projectDirectories = EnumerateFiles("*.csproj")
+            .Concat(EnumerateFiles("*.vcxproj"))
+            .Select(projectFilePath => Path.GetDirectoryName(projectFilePath)!)
+            .ToHashSet();
+
+        foreach (string projectFilePath in EnumerateFiles(searchPattern))
+        {
+            string? directoryPath = Path.GetDirectoryName(Path.GetDirectoryName(projectFilePath));
+            while (directoryPath is not null && !projectDirectories.Contains(directoryPath))
+                directoryPath = Path.GetDirectoryName(directoryPath);
+
+            if (directoryPath is null)
+                yield return projectFilePath;
+        }
+    }
+
     /// <summary>Checks if the specified path is a Git repository</summary>
     /// <remarks>
     /// It's very intentional that Prefect only tries to validate directories identifiable as Git repositories.

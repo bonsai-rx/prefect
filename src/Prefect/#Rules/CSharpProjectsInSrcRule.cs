@@ -12,7 +12,7 @@ internal sealed class CSharpProjectsInSrcRule : Rule
         StringBuilder errors = new();
 
         string srcDirectoryPath = Path.Combine(repo.RootPath, "src");
-        foreach (string csprojPath in repo.EnumerateFiles("*.csproj"))
+        foreach (string csprojPath in repo.EnumerateProjectFiles("*.csproj"))
         {
             string relativeToSrc = PathEx.GetNormalRelativeTo(srcDirectoryPath, csprojPath);
 

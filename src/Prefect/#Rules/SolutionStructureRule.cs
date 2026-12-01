@@ -65,7 +65,7 @@ internal sealed class SolutionStructureRule : Rule
         //===========================================================================================================================================
         // Determine what projects should be present
         Dictionary<string, string> expectedProjects = new();
-        foreach (string projectPath in repo.EnumerateFiles("*.csproj", SearchOption.AllDirectories).Concat(repo.EnumerateFiles("*.vcxproj", SearchOption.AllDirectories)))
+        foreach (string projectPath in repo.EnumerateProjectFiles("*.csproj").Concat(repo.EnumerateProjectFiles("*.vcxproj")))
         {
             string projectFileName = Path.GetFileName(projectPath);
 

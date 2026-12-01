@@ -52,7 +52,7 @@ internal sealed class BonsaiFoundationPackageMetadataRule : Rule
         }
 
         // Validate per-project package metadata
-        foreach (string projectFilePath in repo.EnumerateFiles("*.csproj"))
+        foreach (string projectFilePath in repo.EnumerateProjectFiles("*.csproj"))
         {
             string projectName = Path.GetFileNameWithoutExtension(projectFilePath);
             if (projectName.EndsWith(".Tests") || projectName == "Extensions")
