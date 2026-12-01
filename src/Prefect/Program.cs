@@ -5,6 +5,7 @@ using System.CommandLine;
 using System.CommandLine.Help;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 Console.OutputEncoding = Encoding.UTF8;
@@ -15,12 +16,14 @@ if (Debugger.IsAttached)
 //-------------------------------------------------------------------------------------------------
 // Command line parsing
 //-------------------------------------------------------------------------------------------------
-Argument<DirectoryInfo> templatePathArgument = ArgumentValidation.AcceptExistingOnly(
-    new Argument<DirectoryInfo>("reference-template")
+Option<List<DirectoryInfo>> templateOption = new Option<List<DirectoryInfo>>("--template", "-t")
 {
-    Description = "Required path to the reference template to use for validation. (See detailed description below.)",
-    Arity = ArgumentArity.ExactlyOne
-});
+    Description = "Required paths to the layers of the reference template to use for validation. Several layers can " +
+                  "follow a single --template, after the repositories to validate. (See detailed description below.)",
+    Required = true,
+    Arity = ArgumentArity.OneOrMore,
+    AllowMultipleArgumentsPerToken = true
+}.AcceptExistingOnly();
 
 Argument<List<DirectoryInfo>> repoArguments = ArgumentValidation.AcceptExistingOnly(
     new Argument<List<DirectoryInfo>>("repo")
@@ -52,8 +55,8 @@ Option<bool> automaticFixesOption = new("--auto-fix")
 };
 
 RootCommand rootCommand = new("Validate a set of repositories against a Prefect reference template.");
-rootCommand.Arguments.Add(templatePathArgument);
 rootCommand.Arguments.Add(repoArguments);
+rootCommand.Options.Add(templateOption);
 rootCommand.Options.Add(projectNameOption);
 rootCommand.Options.Add(interactiveOption);
 rootCommand.Options.Add(automaticFixesOption);
@@ -71,19 +74,38 @@ for (int i = 0; i < rootCommand.Options.Count; i++)
 //-------------------------------------------------------------------------------------------------
 rootCommand.SetAction(parseResult =>
 {
-    var templateDirectory = parseResult.GetRequiredValue(templatePathArgument);
+    var templateDirectories = parseResult.GetRequiredValue(templateOption);
     var repositories = parseResult.GetValue(repoArguments);
     var projectNameOverride = parseResult.GetValue(projectNameOption);
     var enableAutomaticFixes = parseResult.GetValue(automaticFixesOption);
     var interactiveMode = parseResult.GetValue(interactiveOption);
 
+    // Reject repositories placed after --template
+    foreach (DirectoryInfo templateDirectory in templateDirectories)
+    {
+        if (Repo.IsRepository(templateDirectory.FullName))
+        {
+            Console.Error.WriteLine($"'{templateDirectory}' is a Git repository, not a template layer. Repositories to validate go before --template.");
+            return 1;
+        }
+    }
+
     // Load ruleset
-    Ruleset rules = new(templateDirectory.FullName);
+    Ruleset rules;
+    try
+    {
+        rules = new(templateDirectories.Select(directory => directory.FullName).ToList());
+    }
+    catch (InvalidOperationException ex)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 1;
+    }
 
     // Print ruleset when there's no repos to validate
     if (repositories is null || repositories.Count == 0)
     {
-        Console.WriteLine($"The following rules will be enforced by '{templateDirectory}':");
+        Console.WriteLine($"The following rules will be enforced by '{string.Join("', '", templateDirectories)}':");
         foreach (Rule rule in rules)
             Console.WriteLine($"* {rule.Description}");
 

@@ -1,4 +1,5 @@
-﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using System;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Prefect.Tests;
 
@@ -152,5 +153,81 @@ public class RulesetTests
         fixture.WriteRepositoryFile("Example.yml", "name: Other");
 
         ValidationAssert.Fails(fixture.Validate(ProjectName), "Contents of 'Example.yml' do not match the reference.");
+    }
+
+    [TestMethod]
+    public void Layers_MissingSecondLayerFile_Fails()
+    {
+        // The files of every layer are required, not only those of the first layer.
+        using ValidationFixture fixture = new();
+        fixture.WriteLayerFile("base", "base.json", "{}");
+        fixture.WriteLayerFile("extra", "extra.json", "{}");
+        fixture.WriteRepositoryFile("base.json", "{}");
+
+        ValidationAssert.Fails(fixture.Validate(["base", "extra"], ProjectName), "File 'extra.json' must exist.");
+    }
+
+    [TestMethod]
+    public void Layers_SharedDirectory_Passes()
+    {
+        // A folder present in two layers is required once, with the files of both layers.
+        using ValidationFixture fixture = new();
+        fixture.WriteLayerFile("base", "docs/base.md", "# Base");
+        fixture.WriteLayerFile("extra", "docs/extra.md", "# Extra");
+        fixture.WriteRepositoryFile("docs/base.md", "# Base");
+        fixture.WriteRepositoryFile("docs/extra.md", "# Extra");
+
+        ValidationAssert.Passes(fixture.Validate(["base", "extra"], ProjectName));
+    }
+
+    [TestMethod]
+    public void Layers_DuplicateFile_Throws()
+    {
+        // A file provided by two layers is a template error.
+        using ValidationFixture fixture = new();
+        fixture.WriteLayerFile("base", "config.json", "{}");
+        fixture.WriteLayerFile("extra", "config.json", "[]");
+
+        InvalidOperationException exception = Assert.ThrowsExactly<InvalidOperationException>(
+            () => fixture.Validate(["base", "extra"], ProjectName));
+        StringAssert.Contains(exception.Message, "both provide 'config.json'");
+    }
+
+    [TestMethod]
+    public void Layers_ForbiddenRequiredFile_Throws()
+    {
+        // A path one layer requires and another layer lists in .prefect-must-not-exist is a template error.
+        using ValidationFixture fixture = new();
+        fixture.WriteLayerFile("base", ".prefect-must-not-exist", "README.md");
+        fixture.WriteLayerFile("extra", "README.md", "# Example");
+
+        InvalidOperationException exception = Assert.ThrowsExactly<InvalidOperationException>(
+            () => fixture.Validate(["base", "extra"], ProjectName));
+        StringAssert.Contains(exception.Message, "forbids 'README.md'");
+    }
+
+    [TestMethod]
+    public void Layers_CrossLayerIgnoredContent_Fails()
+    {
+        // The .prefect-ignore-content index of a layer applies only to the files of that layer.
+        using ValidationFixture fixture = new();
+        fixture.WriteLayerFile("base", ".prefect-ignore-content", "config.json");
+        fixture.WriteLayerFile("extra", "config.json", "{}");
+        fixture.WriteRepositoryFile("config.json", "[]");
+
+        ValidationAssert.Fails(fixture.Validate(["base", "extra"], ProjectName), "Contents of 'config.json' do not match the reference.");
+    }
+
+    [TestMethod]
+    public void Layers_DifferentKinds_Throws()
+    {
+        // Layers that declare a template kind must declare the same one.
+        using ValidationFixture fixture = new();
+        fixture.WriteLayerFile("base", ".prefect-template-kind", "BonsaiFoundation");
+        fixture.WriteLayerFile("extra", ".prefect-template-kind", "HarpTech");
+
+        InvalidOperationException exception = Assert.ThrowsExactly<InvalidOperationException>(
+            () => fixture.Validate(["base", "extra"], ProjectName));
+        StringAssert.Contains(exception.Message, "different template kinds");
     }
 }

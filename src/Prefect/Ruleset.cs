@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Text;
 
 namespace Prefect;
 
@@ -14,7 +16,15 @@ internal sealed class Ruleset
     public ImmutableArray<Rule>.Enumerator GetEnumerator()
         => Rules.GetEnumerator();
 
-    public Ruleset(string referenceTemplatePath)
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Ruleset"/> class from the union of the specified
+    /// template layers.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// A file is provided by two layers, a path required by one layer is forbidden by another, or the
+    /// layers declare different template kinds.
+    /// </exception>
+    public Ruleset(IReadOnlyList<string> templatePaths)
     {
         ImmutableArray<Rule>.Builder rules = ImmutableArray.CreateBuilder<Rule>();
 
@@ -25,17 +35,23 @@ internal sealed class Ruleset
         //-------------------------------------------------------------------------------------------------------------
         // (Note that some rules are applied when files are processed.)
         Kind = TemplateKind.None;
+        string? kindTemplatePath = null;
+        foreach (string templatePath in templatePaths)
         {
             const string templateKindFileName = ".prefect-template-kind";
-            string templateKindPath = Path.Combine(referenceTemplatePath, templateKindFileName);
-            if (File.Exists(templateKindPath))
-            {
-                ReadOnlySpan<char> kindString = File.ReadAllText(templateKindPath).AsSpan().Trim();
-                if (Enum.TryParse<TemplateKind>(kindString, out TemplateKind kind))
-                    Kind = kind;
-                else
-                    throw new InvalidOperationException($"Repo template contains '{templateKindFileName}' with unknown template kind '{kindString}'");
-            }
+            string templateKindPath = Path.Combine(templatePath, templateKindFileName);
+            if (!File.Exists(templateKindPath))
+                continue;
+
+            ReadOnlySpan<char> kindString = File.ReadAllText(templateKindPath).AsSpan().Trim();
+            if (!Enum.TryParse<TemplateKind>(kindString, out TemplateKind kind))
+                throw new InvalidOperationException($"Repo template contains '{templateKindFileName}' with unknown template kind '{kindString}'");
+
+            if (kindTemplatePath is not null && kind != Kind)
+                throw new InvalidOperationException($"Template layers '{kindTemplatePath}' and '{templatePath}' declare different template kinds '{Kind}' and '{kind}'.");
+
+            Kind = kind;
+            kindTemplatePath ??= templatePath;
         }
 
         switch (Kind)
@@ -73,90 +89,132 @@ internal sealed class Ruleset
         }
 
         //-------------------------------------------------------------------------------------------------------------
-        // Handle file listings
+        // Check that the layers do not conflict
         //-------------------------------------------------------------------------------------------------------------
-        ImmutableHashSet<string> ignoreContentPaths = ImmutableHashSet.CreateRange(EnumerateFileIndex(".prefect-ignore-content"));
-        ImmutableHashSet<string> interpolatedFiles = ImmutableHashSet.CreateRange(EnumerateFileIndex(".prefect-interpolated-files"));
-
-        foreach (string path in EnumerateFileIndex(Path.Combine(referenceTemplatePath, ".prefect-must-not-exist")))
-            rules.Add(new FileDoesNotExistRule(path));
-
-        IEnumerable<string> EnumerateFileIndex(string fileIndexFileName)
+        Dictionary<string, TemplateEntry> providedPaths = new(StringComparer.Ordinal);
+        Dictionary<string, string> forbiddenPaths = new(StringComparer.Ordinal);
+        StringBuilder conflicts = new();
+        foreach (string templatePath in templatePaths)
         {
-            string fileIndexPath = Path.Combine(referenceTemplatePath, fileIndexFileName);
+            foreach (string path in EnumerateFileIndex(templatePath, ".prefect-must-not-exist"))
+                forbiddenPaths.TryAdd(path, templatePath);
 
-            if (!File.Exists(fileIndexPath))
-                yield break;
-
-            foreach (string line in File.ReadLines(fileIndexPath))
+            foreach (FileSystemInfo fileSystemInfo in EnumerateTemplateEntries(templatePath))
             {
-                string path = line.Trim();
-
-                if (path.Length == 0)
-                    continue;
-
-                if (path[0] == '#')
-                    continue;
-
-                if (path.StartsWith("\\#"))
-                    path = path.Substring(1);
-
-                yield return path;
+                string relativePath = PathEx.GetNormalRelativeTo(templatePath, fileSystemInfo.FullName);
+                bool isDirectory = fileSystemInfo is DirectoryInfo;
+                if (providedPaths.TryGetValue(relativePath, out var provided))
+                {
+                    if (!isDirectory || !provided.IsDirectory)
+                        conflicts.AppendLine($"Template layers '{provided.TemplatePath}' and '{templatePath}' both provide '{relativePath}'.");
+                }
+                else
+                    providedPaths.Add(relativePath, new(templatePath, isDirectory));
             }
         }
 
-        //-------------------------------------------------------------------------------------------------------------
-        // Add rules for files in the template
-        //-------------------------------------------------------------------------------------------------------------
-        foreach (FileSystemInfo fileSystemInfo in new DirectoryInfo(referenceTemplatePath).EnumerateFileSystemInfos("*", SearchOption.AllDirectories))
+        foreach ((string path, string templatePath) in forbiddenPaths)
         {
-            if (fileSystemInfo.Name.StartsWith(".prefect-"))
-                continue;
+            if (providedPaths.TryGetValue(path, out var provided))
+                conflicts.AppendLine($"Template layer '{templatePath}' forbids '{path}', which template layer '{provided.TemplatePath}' provides.");
+        }
 
-            string relativePath = PathEx.GetNormalRelativeTo(referenceTemplatePath, fileSystemInfo.FullName);
+        if (conflicts.Length > 0)
+            throw new InvalidOperationException(conflicts.ToString().TrimEnd());
 
-            if (Kind == TemplateKind.BonsaiFoundation)
+        //-------------------------------------------------------------------------------------------------------------
+        // Add rules for each layer
+        //-------------------------------------------------------------------------------------------------------------
+        HashSet<string> forbiddenPathRules = new(StringComparer.Ordinal);
+        HashSet<string> directoryRules = new(StringComparer.Ordinal);
+        foreach (string templatePath in templatePaths)
+        {
+            ImmutableHashSet<string> ignoreContentPaths = ImmutableHashSet.CreateRange(EnumerateFileIndex(templatePath, ".prefect-ignore-content"));
+            ImmutableHashSet<string> interpolatedFiles = ImmutableHashSet.CreateRange(EnumerateFileIndex(templatePath, ".prefect-interpolated-files"));
+
+            foreach (string path in EnumerateFileIndex(templatePath, ".prefect-must-not-exist"))
             {
-#if false //TODO: Reintroduce the docfx configuration rule
-                if (fileSystemInfo is FileInfo fileInfo && relativePath == DocfxConfigurationRule.RelativePath)
-                {
-                    rules.Add(new DocfxConfigurationRule(fileInfo));
-                    continue;
-                }
-#endif
+                if (forbiddenPathRules.Add(path))
+                    rules.Add(new FileDoesNotExistRule(path));
             }
 
-            switch (fileSystemInfo)
+            foreach (FileSystemInfo fileSystemInfo in EnumerateTemplateEntries(templatePath))
             {
-                case DirectoryInfo:
-                    rules.Add(new DirectoryRule(relativePath));
-                    break;
-                // File with no reference content
-                case FileInfo { Length: 0 } fileInfo:
-                    rules.Add(new FileExistsRule(relativePath, fileInfo));
-                    break;
-                // File with reference content
-                case FileInfo fileInfo:
+                string relativePath = PathEx.GetNormalRelativeTo(templatePath, fileSystemInfo.FullName);
+
+                if (Kind == TemplateKind.BonsaiFoundation)
                 {
-                    bool isIgnoreContent = ignoreContentPaths.Contains(relativePath);
-                    bool isInterpolated = interpolatedFiles.Contains(relativePath);
-                    if (isIgnoreContent && isInterpolated)
-                        rules.Add(new InterpolatedFileContentRule(relativePath, fileInfo) { AlwaysOverwrite = false });
-                    else if (isIgnoreContent)
-                        rules.Add(new FileExistsRule(relativePath, fileInfo));
-                    else if (isInterpolated)
-                        rules.Add(new InterpolatedFileContentRule(relativePath, fileInfo));
-                    else
-                        rules.Add(new FileContentRule(relativePath, fileInfo));
-                    break;
+#if false //TODO: Reintroduce the docfx configuration rule
+                    if (fileSystemInfo is FileInfo fileInfo && relativePath == DocfxConfigurationRule.RelativePath)
+                    {
+                        rules.Add(new DocfxConfigurationRule(fileInfo));
+                        continue;
+                    }
+#endif
                 }
-                default:
-                    throw new UnreachableException();
+
+                switch (fileSystemInfo)
+                {
+                    case DirectoryInfo:
+                        if (directoryRules.Add(relativePath))
+                            rules.Add(new DirectoryRule(relativePath));
+                        break;
+                    // File with no reference content
+                    case FileInfo { Length: 0 } fileInfo:
+                        rules.Add(new FileExistsRule(relativePath, fileInfo));
+                        break;
+                    // File with reference content
+                    case FileInfo fileInfo:
+                    {
+                        bool isIgnoreContent = ignoreContentPaths.Contains(relativePath);
+                        bool isInterpolated = interpolatedFiles.Contains(relativePath);
+                        if (isIgnoreContent && isInterpolated)
+                            rules.Add(new InterpolatedFileContentRule(relativePath, fileInfo) { AlwaysOverwrite = false });
+                        else if (isIgnoreContent)
+                            rules.Add(new FileExistsRule(relativePath, fileInfo));
+                        else if (isInterpolated)
+                            rules.Add(new InterpolatedFileContentRule(relativePath, fileInfo));
+                        else
+                            rules.Add(new FileContentRule(relativePath, fileInfo));
+                        break;
+                    }
+                    default:
+                        throw new UnreachableException();
+                }
             }
         }
 
         Rules = rules.ToImmutable();
     }
+
+    private static IEnumerable<string> EnumerateFileIndex(string templatePath, string fileIndexFileName)
+    {
+        string fileIndexPath = Path.Combine(templatePath, fileIndexFileName);
+
+        if (!File.Exists(fileIndexPath))
+            yield break;
+
+        foreach (string line in File.ReadLines(fileIndexPath))
+        {
+            string path = line.Trim();
+
+            if (path.Length == 0)
+                continue;
+
+            if (path[0] == '#')
+                continue;
+
+            if (path.StartsWith("\\#"))
+                path = path.Substring(1);
+
+            yield return path;
+        }
+    }
+
+    private static IEnumerable<FileSystemInfo> EnumerateTemplateEntries(string templatePath)
+        => new DirectoryInfo(templatePath)
+            .EnumerateFileSystemInfos("*", SearchOption.AllDirectories)
+            .Where(fileSystemInfo => !fileSystemInfo.Name.StartsWith(".prefect-"));
 
     public bool ShouldSkip(Rule rule, Repo repo)
     {
@@ -171,4 +229,6 @@ internal sealed class Ruleset
 
         return false;
     }
+
+    private readonly record struct TemplateEntry(string TemplatePath, bool IsDirectory);
 }
