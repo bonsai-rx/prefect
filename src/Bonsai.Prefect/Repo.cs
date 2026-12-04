@@ -104,7 +104,7 @@ internal sealed partial class Repo
             return trackedPaths.Contains(relativePath)
                 && (isDirectory ? Directory.Exists(fullPath) : File.Exists(fullPath));
 
-        EnumerationOptions options = new() { MatchCasing = MatchCasing.CaseSensitive };
+        EnumerationOptions options = new() { MatchCasing = MatchCasing.CaseSensitive, AttributesToSkip = 0 };
         string[] names = relativePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
         string currentPath = RootPath;
         for (int i = 0; i < names.Length; i++)
