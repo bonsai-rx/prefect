@@ -32,6 +32,12 @@ internal sealed class ValidationFixture : IDisposable
     public void WriteRepositoryFile(string relativePath, string contents = "")
         => WriteFile(RepositoryPath, relativePath, contents);
 
+    public void HideRepositoryFile(string relativePath)
+    {
+        string fullPath = Path.Combine(RepositoryPath, relativePath);
+        File.SetAttributes(fullPath, File.GetAttributes(fullPath) | FileAttributes.Hidden);
+    }
+
     public void CreateRepositoryDirectory(string relativePath)
         => Directory.CreateDirectory(Path.Combine(RepositoryPath, relativePath));
 

@@ -76,6 +76,18 @@ public class RulesetTests
     }
 
     [TestMethod]
+    public void FileExists_HiddenUntracked_Passes()
+    {
+        // An untracked hidden file with the same casing as its template path passes, as dot-files are on Linux.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("config.json");
+        fixture.WriteRepositoryFile("config.json", "{}");
+        fixture.HideRepositoryFile("config.json");
+
+        ValidationAssert.Passes(fixture.Validate(ProjectName));
+    }
+
+    [TestMethod]
     public void FileExists_DifferentCasingUntracked_Fails()
     {
         // An untracked file whose folder differs in case from the template path fails.
