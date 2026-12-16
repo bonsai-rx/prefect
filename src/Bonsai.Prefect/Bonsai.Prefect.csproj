@@ -12,7 +12,7 @@
     <InternalsVisibleTo Include="Bonsai.Prefect.Tests" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\templates\**" Exclude="..\..\templates\**\artifacts\**;..\..\templates\**\bin\**;..\..\templates\**\obj\**" LinkBase="templates" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(RepositoryRootPath)\templates\**" LinkBase="templates" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="LibGit2Sharp" Version="0.31.0" />
