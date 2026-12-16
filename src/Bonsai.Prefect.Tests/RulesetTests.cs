@@ -41,6 +41,28 @@ public class RulesetTests
     }
 
     [TestMethod]
+    public void FileContent_DifferentLineEndings_Passes()
+    {
+        // A text file that differs from its template file only in line endings passes the content check.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("global.json", "{\r\n  \"sdk\": {}\r\n}\r\n");
+        fixture.WriteRepositoryFile("global.json", "{\n  \"sdk\": {}\n}\n");
+
+        ValidationAssert.Passes(fixture.Validate(ProjectName));
+    }
+
+    [TestMethod]
+    public void FileContent_BinaryDifferentLineEndings_Fails()
+    {
+        // A binary file is compared byte for byte, so different line endings fail the content check.
+        using ValidationFixture fixture = new();
+        fixture.WriteTemplateFile("data.bin", "\0header\r\nbody");
+        fixture.WriteRepositoryFile("data.bin", "\0header\nbody");
+
+        ValidationAssert.Fails(fixture.Validate(ProjectName), "Contents of 'data.bin' do not match the reference.");
+    }
+
+    [TestMethod]
     public void IgnoredContent_DifferentFile_Passes()
     {
         // A file listed in .prefect-ignore-content only needs to exist, whatever its contents.
