@@ -72,6 +72,23 @@ public class CSharpProjectValidationRuleTests
     }
 
     [TestMethod]
+    public void Validate_CDataSection_Passes()
+    {
+        // A project with a CDATA section is validated like any other project.
+        using ValidationFixture fixture = new();
+        fixture.WriteRepositoryFile("src/Example/Example.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net8.0</TargetFramework>
+                <Description><![CDATA[Reads & writes]]></Description>
+              </PropertyGroup>
+            </Project>
+            """);
+
+        ValidationAssert.Passes(fixture.Validate(new CSharpProjectValidationRule()));
+    }
+
+    [TestMethod]
     public void Validate_MissingFramework_Fails()
     {
         // A project without a target framework fails.
