@@ -11,10 +11,13 @@ namespace Bonsai.Prefect
         private static void WriteHelp(string helpText)
         {
             int absoluteLineLength = 80;
-            try
-            { absoluteLineLength = Math.Max(40, Console.BufferWidth); }
-            catch (PlatformNotSupportedException)
-            { }
+            if (!Console.IsOutputRedirected)
+            {
+                try
+                { absoluteLineLength = Math.Max(40, Console.BufferWidth); }
+                catch (PlatformNotSupportedException)
+                { }
+            }
 
             foreach (string _line in helpText.Split('\n'))
             {
