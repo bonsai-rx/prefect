@@ -39,10 +39,7 @@ internal sealed class BonsaiLaunchSettingsJsonRule : Rule
 
             // Don't care about .NET tools
             {
-                // Make everything lowercase so we can do a case-insensitive matches
-                // (Unfortunately System.Xml.XPath doesn't support just turning off case sensitivity.)
-                string rawXml = File.ReadAllText(projectFilePath).ToLowerInvariant();
-                XDocument xml = XDocument.Parse(rawXml);
+                XDocument xml = XmlEx.LoadLowercase(projectFilePath);
                 XElement? packAsTool = xml.XPathSelectElement("/Project/PropertyGroup/PackAsTool".ToLowerInvariant());
                 if (packAsTool?.Value == "true")
                     continue;
