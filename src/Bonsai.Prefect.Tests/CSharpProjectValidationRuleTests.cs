@@ -1,4 +1,5 @@
-﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using System;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Bonsai.Prefect.Tests;
 
@@ -58,6 +59,37 @@ public class CSharpProjectValidationRuleTests
             """);
 
         ValidationAssert.FailsWith(fixture.Validate(new CSharpProjectValidationRule()), "Forbidden property 'LangVersion'");
+    }
+
+    [TestMethod]
+    public void Validate_ForbiddenProperties_KeepDeclarationOrder()
+    {
+        // Forbidden properties are reported in the order the rule declares them, whatever their order in the project.
+        using ValidationFixture fixture = new();
+        fixture.WriteRepositoryFile("src/Example/Example.csproj", """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net8.0</TargetFramework>
+                <RootNamespace>Example</RootNamespace>
+                <Version>1.0.0</Version>
+                <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+                <PackageOutputPath>packages</PackageOutputPath>
+                <Configuration>Release</Configuration>
+                <IsPackable>true</IsPackable>
+              </PropertyGroup>
+            </Project>
+            """);
+
+        string[] expectedFailures =
+        [
+            "    Forbidden property 'IsPackable'",
+            "    Forbidden property 'Configuration'",
+            "    Forbidden property 'PackageOutputPath'",
+            "    Forbidden property 'AllowUnsafeBlocks'",
+            "    Forbidden property 'Version'",
+            "    Forbidden property 'RootNamespace'",
+        ];
+        ValidationAssert.FailsWith(fixture.Validate(new CSharpProjectValidationRule()), string.Join(Environment.NewLine, expectedFailures));
     }
 
     [TestMethod]

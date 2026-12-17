@@ -10,7 +10,7 @@ internal sealed class CSharpProjectValidationRule : Rule
 {
     public override string Description => "Validate all C# projects.";
 
-    private static readonly ImmutableHashSet<string> ForbiddenProperties =
+    private static readonly ImmutableArray<string> ForbiddenProperties =
     [
         // Slightly aggressive checks that mostly exist for tidying, could be removed
         "IsPackable",
@@ -64,7 +64,7 @@ internal sealed class CSharpProjectValidationRule : Rule
         "RootNamespace",
     ];
 
-    private static readonly ImmutableHashSet<string> ForbiddenTestProperties =
+    private static readonly ImmutableArray<string> ForbiddenTestProperties =
     [
         ..ForbiddenProperties,
 

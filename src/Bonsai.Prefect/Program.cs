@@ -214,16 +214,15 @@ rootCommand.SetAction(parseResult =>
             passedRepoCount++;
             continue;
         }
-        else if (!hadUnfixableErrors && remainingAutofixAttempts > 0)
+        else if (hadFixableErrors && remainingAutofixAttempts > 0)
         {
-            Debug.Assert(hadFixableErrors);
-            Console.WriteLine("All problems were automatically fixed.");
+            Console.WriteLine(hadUnfixableErrors ? "Some problems were automatically fixed." : "All problems were automatically fixed.");
             remainingAutofixAttempts--;
             goto Again;
         }
         else if (!interactiveMode)
         {
-            if (remainingAutofixAttempts == 0)
+            if (hadFixableErrors)
                 Console.WriteLine("Auto-fixing seems to be stuck, not going to try further.");
 
             Console.WriteLine();
@@ -234,7 +233,7 @@ rootCommand.SetAction(parseResult =>
         {
             Console.WriteLine();
 
-            if (remainingAutofixAttempts == 0)
+            if (hadFixableErrors)
             {
                 Console.WriteLine("Auto-fixing seems to be stuck, please resolve the above issues manually.");
                 Console.WriteLine();
