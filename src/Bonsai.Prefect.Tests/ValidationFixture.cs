@@ -47,6 +47,35 @@ internal sealed class ValidationFixture : IDisposable
         Commands.Stage(repository, "*");
     }
 
+    public void AddRepositorySubmodule(string relativePath, string url)
+    {
+        Repository.Init(Path.Combine(RepositoryPath, relativePath));
+        WriteRepositoryFile(".gitmodules", $"[submodule \"{relativePath}\"]\n\tpath = {relativePath}\n\turl = {url}\n");
+    }
+
+    public string CreateSubmoduleCommit(string relativePath, params string[] parentRevisions)
+    {
+        using Repository submodule = new(Path.Combine(RepositoryPath, relativePath));
+        Signature signature = new("Prefect", "prefect@example.invalid", DateTimeOffset.UnixEpoch);
+        Tree tree = submodule.ObjectDatabase.CreateTree(new TreeDefinition());
+        IEnumerable<Commit> parents = parentRevisions.Select(submodule.Lookup<Commit>);
+        Commit commit = submodule.ObjectDatabase.CreateCommit(signature, signature, Guid.NewGuid().ToString("N"), tree, parents, prettifyMessage: false);
+        return commit.Sha;
+    }
+
+    public void CheckOutSubmodule(string relativePath, string revision)
+    {
+        using Repository submodule = new(Path.Combine(RepositoryPath, relativePath));
+        Commands.Checkout(submodule, submodule.Lookup<Commit>(revision));
+    }
+
+    public void StageRepositorySubmodule(string relativePath)
+    {
+        using Repository repository = new(RepositoryPath);
+        repository.Index.Add(relativePath);
+        repository.Index.Write();
+    }
+
     public void RenameRepositoryDirectory(string relativePath, string newName)
     {
         string sourcePath = Path.Combine(RepositoryPath, relativePath);

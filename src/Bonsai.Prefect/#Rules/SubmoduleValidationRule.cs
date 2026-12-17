@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using LibGit2Sharp;
 
 namespace Bonsai.Prefect;
 
@@ -11,6 +12,8 @@ namespace Bonsai.Prefect;
 // Unfortunately LibGit2Sharp does not expose the functionality required to add new submodules, so we won't be able to do that for fresh repos.
 internal sealed class SubmoduleValidationRule : Rule
 {
+    private const string DocfxToolsRevision = "06caa6a6aa94df3caeead0a12fe11b676870f5b0";
+
     public override string Description => $"Verify submodule usage";
 
     private struct Submodule
@@ -20,11 +23,22 @@ internal sealed class SubmoduleValidationRule : Rule
         public string Url;
     }
 
-    /// <summary>Path => Repo Info pairs which must be present in the .gitmodules</summary>
-    private List<(string repoSlug, string repoPath, string? expectedHeadRevision)> requiredSubmodules =
-    [
-        ("bonsai-rx/docfx-tools", "docs/bonsai-docfx", "d33401b473d647237d88b3eaa73b0dae3fc08ea7"),
-    ];
+    /// <summary>
+    /// Represents a submodule which must be present in the .gitmodules, with the oldest revision it
+    /// may record.
+    /// </summary>
+    private readonly record struct RequiredSubmodule(string RepoSlug, string RepoPath, string? MinimumRevision);
+
+    private readonly List<RequiredSubmodule> requiredSubmodules;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SubmoduleValidationRule"/> class.
+    /// </summary>
+    /// <param name="docfxToolsRevision">
+    /// The oldest revision of the docfx-tools repository that the docs submodule may record.
+    /// </param>
+    public SubmoduleValidationRule(string docfxToolsRevision = DocfxToolsRevision)
+        => requiredSubmodules = [new("bonsai-rx/docfx-tools", "docs/bonsai-docfx", docfxToolsRevision)];
 
     /// <summary>List of repo slugs which must not be present in the .gitmodules</summary>
     private List<string> forbiddenSubmodules =
@@ -126,7 +140,7 @@ internal sealed class SubmoduleValidationRule : Rule
         }
 
         // Validate submodules
-        HashSet<string> missingSubmodules = new(requiredSubmodules.Select(s => s.repoSlug));
+        HashSet<string> missingSubmodules = new(requiredSubmodules.Select(s => s.RepoSlug));
 
         foreach (Submodule submodule in submodules)
         {
@@ -139,20 +153,20 @@ internal sealed class SubmoduleValidationRule : Rule
             }
 
             // Check if this submodule is required
-            foreach ((string repoSlug, string expectedPath, string? expectedHeadRevision) in requiredSubmodules)
+            foreach (RequiredSubmodule required in requiredSubmodules)
             {
-                if (!submodule.Url.Contains(repoSlug))
+                if (!submodule.Url.Contains(required.RepoSlug))
                     continue;
 
-                missingSubmodules.Remove(repoSlug);
+                missingSubmodules.Remove(required.RepoSlug);
 
                 // Validate location
-                if (submodule.Path != expectedPath)
-                    errors.AppendLine($"Git submodule '{submodule.Name}' at '{submodule.Path}' is epxected to be at '{expectedPath}'");
+                if (submodule.Path != required.RepoPath)
+                    errors.AppendLine($"Git submodule '{submodule.Name}' at '{submodule.Path}' is expected to be at '{required.RepoPath}'");
 
                 // Validate revision
-                if (expectedHeadRevision is not null && GetSubmoduleRevision(submodule) is string actualHeadRevision && expectedHeadRevision != actualHeadRevision)
-                    errors.AppendLine($"Git submodule '{submodule.Name}' points to Git revision '{actualHeadRevision}' rather than the expected '{expectedHeadRevision}' (submodule is likely out-of-date)");
+                if (required.MinimumRevision is not null)
+                    ValidateRevision(submodule, required.MinimumRevision);
 
                 break;
             }
@@ -161,46 +175,53 @@ internal sealed class SubmoduleValidationRule : Rule
         // Complain about all missing required submodules
         foreach (string repoSlug in missingSubmodules)
         {
-            (_, string repoPath, string? expectedHeadRevision) = requiredSubmodules.First(s => s.repoSlug == repoSlug);
+            RequiredSubmodule required = requiredSubmodules.First(s => s.RepoSlug == repoSlug);
 
-            errors.Append($"Expected to find submodule at '{repoPath}' pointed to {repoSlug}");
-            if (expectedHeadRevision is not null)
-                errors.Append($" @ {expectedHeadRevision}");
+            errors.Append($"Expected to find submodule at '{required.RepoPath}' pointed to {repoSlug}");
+            if (required.MinimumRevision is not null)
+                errors.Append($" at or after {required.MinimumRevision}");
             errors.AppendLine();
         }
 
         return errors.Length > 0 ? errors.ToString() : null;
 
-        string? GetSubmoduleRevision(Submodule submodule)
+        void ValidateRevision(Submodule submodule, string minimumRevision)
         {
-            string relativeGitFolder = Path.Combine(".git", "modules", submodule.Name);
-            string gitFolder = Path.Combine(repo.RootPath, relativeGitFolder);
-            string headFilePath = Path.Combine(gitFolder, "HEAD");
-            string submoduleGitPointerPath = Path.Combine(repo.RootPath, submodule.Path, ".git");
-
-            if (!File.Exists(headFilePath) || !File.Exists(submoduleGitPointerPath))
+            string? recordedRevision = repo.Git.Submodules[submodule.Name]?.IndexCommitId?.Sha;
+            if (recordedRevision is null)
             {
-                errors.AppendLine($"Git submodule '{submodule.Name}' @ '{submodule.Path}' does not appear to be checked out, ensure submodules are up-to-date.");
-                return null;
+                errors.AppendLine($"Git submodule '{submodule.Name}' @ '{submodule.Path}' has no revision recorded in the repository.");
+                return;
             }
 
-            string headRevision = File.ReadAllText(headFilePath).Trim();
-
-            const string namedRefPrefix = "ref: ";
-            if (headRevision.StartsWith(namedRefPrefix))
+            string submodulePath = Path.Combine(repo.RootPath, submodule.Path);
+            if (!Repository.IsValid(submodulePath))
             {
-                string namedRef = headRevision.Substring(namedRefPrefix.Length);
-                string namedRefFilePath = Path.Combine(gitFolder, namedRef);
-                if (!File.Exists(namedRefFilePath))
-                {
-                    errors.AppendLine($"Could not find named ref for '{submodule.Name}' @ '{submodule.Path}'");
-                    return null;
-                }
-
-                headRevision = File.ReadAllText(namedRefFilePath).Trim();
+                errors.AppendLine(
+                    $"Git submodule '{submodule.Name}' @ '{submodule.Path}' does not appear to be checked out. " +
+                    "Ensure submodules are up-to-date.");
+                return;
             }
 
-            return headRevision;
+            using Repository submoduleGit = new(submodulePath);
+            Commit? recordedCommit = submoduleGit.Lookup<Commit>(recordedRevision);
+            Commit? minimumCommit = submoduleGit.Lookup<Commit>(minimumRevision);
+            if (recordedCommit is null || minimumCommit is null)
+            {
+                errors.AppendLine(
+                    $"Git submodule '{submodule.Name}' @ '{submodule.Path}' does not contain the history needed " +
+                    $"to compare Git revision '{recordedRevision}' with the required '{minimumRevision}'. " +
+                    "Ensure the full submodule history is fetched.");
+                return;
+            }
+
+            if (submoduleGit.ObjectDatabase.FindMergeBase(recordedCommit, minimumCommit)?.Id != minimumCommit.Id)
+            {
+                errors.AppendLine(
+                    $"Git submodule '{submodule.Name}' points to Git revision '{recordedRevision}', " +
+                    $"which does not include the required '{minimumRevision}'. " +
+                    "The submodule is likely out-of-date.");
+            }
         }
     }
 }
