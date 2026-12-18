@@ -32,6 +32,10 @@ dotnet bonsai.prefect . --template bonsai
 
 The repository argument also accepts a folder of repositories, and `--auto-fix` applies the fixes that can be made automatically, which may overwrite or delete files. Run `bonsai.prefect --help` for every argument, the format of the reference templates, and the exit codes.
 
+## Additional Documentation
+
+For additional documentation, refer to the [official Bonsai.Prefect documentation](https://bonsai-rx.org/prefect).
+
 ## Feedback & Contributing
 
 `Bonsai.Prefect` is released as open source under the [MIT license](https://licenses.nuget.org/MIT). Bug reports and contributions are welcome at [the GitHub repository](https://github.com/bonsai-rx/prefect).
