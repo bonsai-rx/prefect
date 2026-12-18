@@ -1,36 +1,15 @@
-# Prefect
+# Bonsai.Prefect
 
-Prefect checks a set of repositories against a reference template, so that they share the same build files, CI configuration and documentation layout. It reports where each repository departs from the template, from missing or changed files to project settings, and can fix many of these automatically.
+`Bonsai.Prefect` is the tool the Bonsai Foundation uses to check that its repositories follow a common layout, in which every package shared with the community is built, tested, released, and documented. It reports every place where a repository departs from the layout, and fixes most of them automatically.
 
-## Installation
+## How to Use
 
-Prefect is distributed as the `Bonsai.Prefect` .NET tool, which installs the `bonsai.prefect` command. To run it in the CI of a repository, add it to the tool manifest of that repository:
+Install the tool in the tool manifest of a repository, and run it from the repository folder:
 
 ```
 dotnet tool install Bonsai.Prefect
-```
-
-To install it for every repository on a machine:
-
-```
-dotnet tool install --global Bonsai.Prefect
-```
-
-## Usage
-
-Validate a repository against the `bonsai` template:
-
-```
-bonsai.prefect path/to/repository --template bonsai
-```
-
-When the tool is installed in the tool manifest of a repository, run it from the repository folder:
-
-```
 dotnet bonsai.prefect . --template bonsai
 ```
-
-The repository argument also accepts a folder of repositories, and `--auto-fix` applies the fixes that can be made automatically, which may overwrite or delete files. Run `bonsai.prefect --help` for every argument, the format of the reference templates, and the exit codes.
 
 ## Additional Documentation
 
