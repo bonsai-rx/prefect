@@ -192,7 +192,7 @@ internal sealed class SolutionStructureRule : Rule
         if (solution.RemovePlatform("Mixed Platforms"))
             Error("'Mixed Platforms' platform is not permitted.");
 
-        // Distilling project configurations is nice, but it doesn't tell you if it did anything so we need to observe side-effects so we have to compare before and after
+        // Distilling does not report what it changed, so compare the configurations before and after
         // (Or at least in theory...for some reason the configuration mapping is just missing after distilling?)
 #if false
         List<(SolutionProjectModel project, ConfigurationRule[] rules)> oldRules = new();

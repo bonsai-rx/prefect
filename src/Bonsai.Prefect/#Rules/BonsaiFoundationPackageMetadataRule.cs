@@ -61,7 +61,8 @@ internal sealed class BonsaiFoundationPackageMetadataRule : Rule
             string relativePath = Path.GetRelativePath(repo.RootPath, projectFilePath);
             XDocument xml = XDocument.Load(projectFilePath);
 
-            // The description may not show up on NuGet.org anymore when a readme is present, but it's still shown in clients (including Bonsai)
+            // The description may not show up on NuGet.org anymore when a readme is present, but it's still
+            // shown in clients (including Bonsai)
             if (xml.XPathSelectElement("/Project/PropertyGroup/Description")?.Value is null or "")
                 errors.AppendLine($"'{relativePath}': The package should have a description.");
 

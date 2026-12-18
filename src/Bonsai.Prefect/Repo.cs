@@ -193,17 +193,23 @@ internal sealed partial class Repo
         }
     }
 
-    /// <summary>Checks if the specified path is a Git repository</summary>
+    /// <summary>
+    /// Checks if the specified path is a Git repository
+    /// </summary>
     /// <remarks>
-    /// It's very intentional that Prefect only tries to validate directories identifiable as Git repositories.
-    /// Running Prefect is generally a destructive operation, and we don't want people using it in a context
-    /// where they might be bothered by things getting overwritten or deleted, especially by mistake.
-    ///
-    /// For example, if somene accidentally ran something like `prefect my-template / --auto-fix`, we would
-    /// definitely not want it to recurse though the entire system deleting all the .hgignore files it finds
-    /// because there's a rule deeming them legacy.
-    ///
-    /// Note that unlike Git, we don't want to recurse up. The path must be the root of the Git repo (which may be a submodule.)
+    /// It's very intentional that Prefect only tries to validate directories identifiable as Git
+    /// repositories. Running Prefect is generally a destructive operation, and we don't want people
+    /// using it in a context where they might be bothered by things getting overwritten or deleted,
+    /// especially by mistake.
+    /// <para>
+    /// For example, if someone accidentally ran something like `prefect my-template / --auto-fix`, we
+    /// would definitely not want it to recurse through the entire system deleting all the .hgignore
+    /// files it finds because there's a rule deeming them legacy.
+    /// </para>
+    /// <para>
+    /// Note that unlike Git, we don't want to recurse up. The path must be the root of the Git repo
+    /// (which may be a submodule.)
+    /// </para>
     /// </remarks>
     public static bool IsRepository(string path)
         => GitRepository.IsValid(path);

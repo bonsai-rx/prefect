@@ -85,7 +85,8 @@ internal sealed class ModernDotNetGitignoreRule : FileExistsRule
         foreach (string pattern in RequiredPatterns)
             sw.WriteLine(pattern);
 
-        // Guess if the required patterns should be separated from the existing patterns based on whether the file contains multiple sections already
+        // Guess if the required patterns should be separated from the existing patterns based on whether
+        // the file contains multiple sections already
         int blankLineIndex = Array.IndexOf(existingPatterns, "");
         bool wantSeparator = blankLineIndex >= 0 && blankLineIndex < (existingPatterns.Length - 1);
 

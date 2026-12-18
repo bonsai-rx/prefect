@@ -144,8 +144,8 @@ rootCommand.SetAction(parseResult =>
             }
         }
 
-        // We already handled the case of no repo arguments being provided, and each repo argument is expected to ether
-        // produce at least one repository to validate or an error.
+        // We already handled the case of no repo arguments being provided, and each repo argument is
+        // expected to either produce at least one repository to validate or an error.
         if (validationSet.Count == 0 && !haveErrors)
             throw new UnreachableException();
 
