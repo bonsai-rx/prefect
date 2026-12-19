@@ -1,2 +1,6 @@
+- name: Get started
 - href: ../index.md
-- href: template-to-prefect.md
+- href: reference-templates.md
+- name: Validation rules
+- href: general-rules.md
+- href: bonsai-foundation-rules.md
