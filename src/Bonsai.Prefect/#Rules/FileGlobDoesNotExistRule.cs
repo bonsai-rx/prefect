@@ -17,7 +17,7 @@ internal sealed class FileGlobDoesNotExistRule : Rule
         Pattern = pattern;
         IsException = isException;
 
-        // We want to add full glob pattern support eventually but for now it's just the basics supported by Directory.EnumerateFiles
+        // Full globs are not supported yet, only the patterns of Directory.EnumerateFiles
         if (Pattern.Contains("**") || Pattern.Contains('/') || Pattern.Contains('\\'))
             new NotSupportedException("Glob support is absurdly basic right now, glob not supported!");
     }

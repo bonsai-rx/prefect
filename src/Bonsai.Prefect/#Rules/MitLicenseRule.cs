@@ -13,11 +13,19 @@ internal sealed partial class MitLicenseRule : FileExistsRule
 
     public enum EnforcementLevel
     {
-        /// <summary>License must be MIT, don't check copyright string or exact formatting.</summary>
+        /// <summary>
+        /// License must be MIT, don't check copyright string or exact formatting.
+        /// </summary>
         MustBeMitLicense,
-        /// <summary>License must be MIT and copyright Bonsai Foundation, don't check copyright year or exact formatting.</summary>
+        /// <summary>
+        /// License must be MIT and copyright Bonsai Foundation, don't check copyright year or exact
+        /// formatting.
+        /// </summary>
         MustBeBonsaiFoundation,
-        /// <summary>License must match the standard Bonsai Foundation license exactly, excluding any third-party notices.</summary>
+        /// <summary>
+        /// License must match the standard Bonsai Foundation license exactly, excluding any third-party
+        /// notices.
+        /// </summary>
         StrictFormatting,
     }
 
@@ -126,7 +134,10 @@ internal sealed partial class MitLicenseRule : FileExistsRule
         // Intentionally not implemented, this shouldn't be performed automatically!
         => false;
 
-    /// <summary>Returns true if the specified license text is a plain MIT license with no third-party notices attached.</summary>
+    /// <summary>
+    /// Returns <see langword="true"/> if the specified license text is a plain MIT license with no
+    /// third-party notices attached.
+    /// </summary>
     public static bool IsPlainMitLicense(string licensePath)
     {
         string licenseText = File.ReadAllText(licensePath);

@@ -9,7 +9,8 @@ namespace Bonsai.Prefect;
 
 //TODO: Redo this using libgit2 now that we have it as a dependency
 // With it we should also be able to automatically update submodules to use the appropriate revision
-// Unfortunately LibGit2Sharp does not expose the functionality required to add new submodules, so we won't be able to do that for fresh repos.
+// Unfortunately LibGit2Sharp does not expose the functionality required to add new submodules, so
+// we won't be able to do that for fresh repos.
 internal sealed class SubmoduleValidationRule : Rule
 {
     private const string DocfxToolsRevision = "06caa6a6aa94df3caeead0a12fe11b676870f5b0";
@@ -40,7 +41,9 @@ internal sealed class SubmoduleValidationRule : Rule
     public SubmoduleValidationRule(string docfxToolsRevision = DocfxToolsRevision)
         => requiredSubmodules = [new("bonsai-rx/docfx-tools", "docs/bonsai-docfx", docfxToolsRevision)];
 
-    /// <summary>List of repo slugs which must not be present in the .gitmodules</summary>
+    /// <summary>
+    /// List of repo slugs which must not be present in the .gitmodules
+    /// </summary>
     private List<string> forbiddenSubmodules =
     [
         // Legacy docfx assets repo
@@ -131,7 +134,8 @@ internal sealed class SubmoduleValidationRule : Rule
                     continue;
 
                 // If we got this far we don't know what to do with this line
-                // There are other options that can appear in the .gitmodules file, but they aren't common so we don't tolerate them for now
+                // There are other options that can appear in the .gitmodules file, but they aren't common so we
+                // don't tolerate them for now
                 errors.AppendLine($"Not sure how to parse '{line}' from '{relativePath}' @ line {lineNumber}");
             }
 

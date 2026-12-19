@@ -86,7 +86,7 @@ internal sealed class CSharpProjectValidationRule : Rule
 
     private static readonly ImmutableHashSet<string> PermittedTargetFrameworksForTests =
     [
-        // The `dotnet test` command is limited to being able to filter to either one target framework or have no filter at all
+        // `dotnet test` can only filter to a single target framework or run them all
         // Requiring specific frameworks for testing simplifies the common CI pipeline
         "net472",
         "net8.0",
