@@ -82,6 +82,8 @@ internal sealed class CSharpProjectValidationRule : Rule
         "netstandard2.0",
         "net8.0",
         "net8.0-windows",
+        "net10.0",
+        "net10.0-windows",
     ];
 
     private static readonly ImmutableHashSet<string> PermittedTargetFrameworksForTests =
@@ -89,8 +91,13 @@ internal sealed class CSharpProjectValidationRule : Rule
         // `dotnet test` can only filter to a single target framework or run them all
         // Requiring specific frameworks for testing simplifies the common CI pipeline
         "net472",
-        "net8.0",
-        "net8.0-windows",
+        "net10.0",
+        "net10.0-windows",
+    ];
+
+    private static readonly ImmutableHashSet<string> PermittedTargetFrameworksForTools =
+    [
+        "net10.0",
     ];
 
     public override string? Validate(Repo repo)
@@ -163,6 +170,7 @@ internal sealed class CSharpProjectValidationRule : Rule
             }
             else
             {
+                bool isTool = Select("//PropertyGroup/PackAsTool")?.Value == "true";
                 string[] targetFrameworks = targetFrameworksElement.Value.Split(';', System.StringSplitOptions.RemoveEmptyEntries);
                 foreach (string _targetFramework in targetFrameworks)
                 {
@@ -171,6 +179,8 @@ internal sealed class CSharpProjectValidationRule : Rule
                         Fail($"Target framework '{targetFramework}' is not permitted.");
                     else if (isTestProject && !PermittedTargetFrameworksForTests.Contains(targetFramework))
                         Fail($"Target framework '{targetFramework}' is not permitted for tests.");
+                    else if (isTool && !PermittedTargetFrameworksForTools.Contains(targetFramework))
+                        Fail($"Target framework '{targetFramework}' is not permitted for tools.");
                 }
             }
         }

@@ -38,6 +38,15 @@ internal sealed class ValidationFixture : IDisposable
         File.SetAttributes(fullPath, File.GetAttributes(fullPath) | FileAttributes.Hidden);
     }
 
+    public string ReadRepositoryFile(string relativePath)
+        => File.ReadAllText(Path.Combine(RepositoryPath, relativePath));
+
+    public bool RepositoryFileExists(string relativePath)
+        => File.Exists(Path.Combine(RepositoryPath, relativePath));
+
+    public bool RepositoryDirectoryExists(string relativePath)
+        => Directory.Exists(Path.Combine(RepositoryPath, relativePath));
+
     public void CreateRepositoryDirectory(string relativePath)
         => Directory.CreateDirectory(Path.Combine(RepositoryPath, relativePath));
 
@@ -93,32 +102,24 @@ internal sealed class ValidationFixture : IDisposable
 
     private IReadOnlyList<string> Validate(Ruleset rules, string? projectName)
     {
-        Repo repo = new(RepositoryPath, rules.Kind, projectName);
-        try
-        {
-            return rules.Rules
-                .Where(rule => !rules.ShouldSkip(rule, repo))
-                .Select(rule => rule.Validate(repo))
-                .OfType<string>()
-                .ToList();
-        }
-        finally
-        {
-            repo.Git.Dispose();
-        }
+        using Repo repo = new(RepositoryPath, rules.Kind, projectName);
+        return rules.Rules
+            .Where(rule => !rules.ShouldSkip(rule, repo))
+            .Select(rule => rule.Validate(repo))
+            .OfType<string>()
+            .ToList();
     }
 
     public string? Validate(Rule rule, string? projectName = null)
     {
-        Repo repo = new(RepositoryPath, TemplateKind.None, projectName);
-        try
-        {
-            return rule.Validate(repo);
-        }
-        finally
-        {
-            repo.Git.Dispose();
-        }
+        using Repo repo = new(RepositoryPath, TemplateKind.None, projectName);
+        return rule.Validate(repo);
+    }
+
+    public bool Fixup(Rule rule, string? projectName = null)
+    {
+        using Repo repo = new(RepositoryPath, TemplateKind.None, projectName);
+        return rule.Fixup(repo);
     }
 
     public void Dispose()

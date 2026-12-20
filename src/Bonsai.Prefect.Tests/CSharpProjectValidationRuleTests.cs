@@ -14,6 +14,16 @@ public class CSharpProjectValidationRuleTests
         </Project>
         """;
 
+    static string Tool(string targetFramework) => $"""
+        <Project Sdk="Microsoft.NET.Sdk">
+          <PropertyGroup>
+            <OutputType>Exe</OutputType>
+            <TargetFramework>{targetFramework}</TargetFramework>
+            <PackAsTool>true</PackAsTool>
+          </PropertyGroup>
+        </Project>
+        """;
+
     [TestMethod]
     public void Validate_LibraryPermittedFrameworks_Passes()
     {
@@ -42,6 +52,56 @@ public class CSharpProjectValidationRuleTests
         fixture.WriteRepositoryFile("src/Example.Tests/Example.Tests.csproj", Project("net48"));
 
         ValidationAssert.FailsWith(fixture.Validate(new CSharpProjectValidationRule()), "Target framework 'net48' is not permitted for tests.");
+    }
+
+    [TestMethod]
+    public void Validate_LibraryNet10_Passes()
+    {
+        // A library may target .NET 10 alongside .NET 8.
+        using ValidationFixture fixture = new();
+        fixture.WriteRepositoryFile("src/Example/Example.csproj", Project("net8.0;net10.0"));
+
+        ValidationAssert.Passes(fixture.Validate(new CSharpProjectValidationRule()));
+    }
+
+    [TestMethod]
+    public void Validate_TestProjectNet10_Passes()
+    {
+        // A test project runs on .NET Framework and on .NET 10.
+        using ValidationFixture fixture = new();
+        fixture.WriteRepositoryFile("src/Example.Tests/Example.Tests.csproj", Project("net472;net10.0"));
+
+        ValidationAssert.Passes(fixture.Validate(new CSharpProjectValidationRule()));
+    }
+
+    [TestMethod]
+    public void Validate_TestProjectNet8_Fails()
+    {
+        // A test project fails on .NET 8, which is permitted for libraries only.
+        using ValidationFixture fixture = new();
+        fixture.WriteRepositoryFile("src/Example.Tests/Example.Tests.csproj", Project("net8.0"));
+
+        ValidationAssert.FailsWith(fixture.Validate(new CSharpProjectValidationRule()), "Target framework 'net8.0' is not permitted for tests.");
+    }
+
+    [TestMethod]
+    public void Validate_ToolNet10_Passes()
+    {
+        // A .NET tool targets .NET 10.
+        using ValidationFixture fixture = new();
+        fixture.WriteRepositoryFile("src/Example.Tool/Example.Tool.csproj", Tool("net10.0"));
+
+        ValidationAssert.Passes(fixture.Validate(new CSharpProjectValidationRule()));
+    }
+
+    [TestMethod]
+    public void Validate_ToolNet8_Fails()
+    {
+        // A .NET tool fails on .NET 8, which is permitted for libraries only.
+        using ValidationFixture fixture = new();
+        fixture.WriteRepositoryFile("src/Example.Tool/Example.Tool.csproj", Tool("net8.0"));
+
+        ValidationAssert.FailsWith(fixture.Validate(new CSharpProjectValidationRule()), "Target framework 'net8.0' is not permitted for tools.");
     }
 
     [TestMethod]

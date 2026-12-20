@@ -1,4 +1,5 @@
 .bonsai/Bonsai.config
+dotnet-tools.json
 build/icon.png
 build/Package.props
 build/Project.csproj.props

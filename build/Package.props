@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <PackageTags>Bonsai Rx Prefect Repository Validation</PackageTags>
-    <PackageProjectUrl>https://github.com/bonsai-rx/prefect</PackageProjectUrl>
+    <PackageProjectUrl>https://bonsai-rx.org/prefect</PackageProjectUrl>
 
     <Authors>Bonsai Foundation</Authors>
     <Copyright>Copyright © Bonsai Foundation CIC and Contributors</Copyright>
