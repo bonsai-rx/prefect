@@ -24,7 +24,7 @@ Every project file must be in the `src` folder.
 
 ### Target frameworks
 
-Libraries must target only `net462`, `net472`, `net48`, `netstandard2.0`, `net8.0`, or `net8.0-windows`, and test projects only `net472`, `net8.0`, or `net8.0-windows`.
+Libraries must target only `net462`, `net472`, `net48`, `netstandard2.0`, `net8.0`, `net8.0-windows`, `net10.0`, or `net10.0-windows`. Test projects must target only `net472`, `net10.0`, or `net10.0-windows`, and .NET tools only `net10.0`.
 
 ### Shared settings
 
@@ -50,6 +50,10 @@ The repository must have a single solution at its root, which must list every pr
 
 `.gitignore` must contain the patterns required for .NET projects and Bonsai environments, and none of the patterns that older layouts used.
 
+### Tool manifest
+
+The tool manifest must be `dotnet-tools.json` at the root of the repository, so a manifest in the `.config` folder must be moved there. The two manifests must not coexist, since the .NET CLI would then ignore the root manifest.
+
 ### Documentation tools
 
 The documentation tools submodule must refer to the repository the template expects, at least at the revision it requires.
@@ -60,4 +64,4 @@ Files from older layouts must not be present, such as `.hgignore` or `NuGet.conf
 
 ## Automatic fixes
 
-The automatic fixes rewrite the launch settings and the patterns in `.gitignore`, and update the solution. The other rules are reported for a manual edit, including the license, the package information, the project settings, and the documentation tools.
+The automatic fixes rewrite the launch settings and the patterns in `.gitignore`, update the solution, and move a tool manifest from the `.config` folder to the root. The other rules are reported for a manual edit, including the license, the package information, the project settings, and the documentation tools.

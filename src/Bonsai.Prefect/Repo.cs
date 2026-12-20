@@ -8,7 +8,7 @@ using GitRepository = LibGit2Sharp.Repository;
 
 namespace Bonsai.Prefect;
 
-internal sealed partial class Repo
+internal sealed partial class Repo : IDisposable
 {
     public string RootPath { get; }
     public string RepoSlug { get; }
@@ -57,6 +57,9 @@ internal sealed partial class Repo
         ProjectName = projectName ?? "UNKNOWN";
         HasValidProjectName = projectName is not null;
     }
+
+    public void Dispose()
+        => Git.Dispose();
 
     [GeneratedRegex(@"\$(?<variable>[A-Za-z0-9_\-]+)\$")]
     private static partial Regex VariableRegex();

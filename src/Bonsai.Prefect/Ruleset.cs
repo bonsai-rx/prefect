@@ -68,6 +68,7 @@ internal sealed class Ruleset
                 rules.Add(new BonsaiLaunchSettingsJsonRule());
                 rules.Add(new ExtraneousLicenseFilesRule());
                 rules.Add(new SubmoduleValidationRule());
+                rules.Add(new ToolManifestLocationRule());
                 rules.Add(new OnlyOneSolutionRule()); // Having more than one complicates keeping CI generic
                 rules.Add(new SolutionStructureRule());
 

@@ -169,96 +169,93 @@ rootCommand.SetAction(parseResult =>
     foreach (string repoPath in validationSet)
     {
         int remainingAutofixAttempts = maxAutofixAttempts;
-    Again:
-        Repo repo = new(repoPath, rules.Kind, projectNameOverride);
-
-        Console.ForegroundColor = ConsoleColor.White;
-        Console.Write($"Validating '{repo.RepoSlug}' ({repo.ProjectName})...");
-
-        bool noFailures = true;
-        bool hadFixableErrors = false;
-        bool hadUnfixableErrors = false;
-        foreach (Rule rule in rules)
+        bool validate = true;
+        while (validate)
         {
-            if (rules.ShouldSkip(rule, repo))
-                continue;
-
-            if (rule.Validate(repo) is string failReason)
+            validate = false;
+            bool noFailures = true;
+            bool hadFixableErrors = false;
+            bool hadUnfixableErrors = false;
+            using (Repo repo = new(repoPath, rules.Kind, projectNameOverride))
             {
-                if (noFailures)
-                {
-                    Console.ForegroundColor = ConsoleColor.DarkRed;
-                    Console.WriteLine("FAIL");
-                    Console.ForegroundColor = defaultConsoleForegroundColor;
-                    noFailures = false;
-                }
+                Console.ForegroundColor = ConsoleColor.White;
+                Console.Write($"Validating '{repo.RepoSlug}' ({repo.ProjectName})...");
 
-                if (enableAutomaticFixes && rule.Fixup(repo))
+                foreach (Rule rule in rules)
                 {
-                    Console.Write("✨ ");
-                    hadFixableErrors = true;
-                }
-                else
-                { hadUnfixableErrors = true; }
+                    if (rules.ShouldSkip(rule, repo))
+                        continue;
 
-                Console.WriteLine(failReason.TrimEnd());
+                    if (rule.Validate(repo) is string failReason)
+                    {
+                        if (noFailures)
+                        {
+                            Console.ForegroundColor = ConsoleColor.DarkRed;
+                            Console.WriteLine("FAIL");
+                            Console.ForegroundColor = defaultConsoleForegroundColor;
+                            noFailures = false;
+                        }
+
+                        if (enableAutomaticFixes && rule.Fixup(repo))
+                        {
+                            Console.Write("✨ ");
+                            hadFixableErrors = true;
+                        }
+                        else
+                        { hadUnfixableErrors = true; }
+
+                        Console.WriteLine(failReason.TrimEnd());
+                    }
+                }
             }
-        }
 
-        // Handle verdict
-        if (noFailures)
-        {
-            Console.ForegroundColor = ConsoleColor.DarkGreen;
-            Console.WriteLine("PASS");
-            Console.ForegroundColor = defaultConsoleForegroundColor;
-            passedRepoCount++;
-            continue;
-        }
-        else if (hadFixableErrors && remainingAutofixAttempts > 0)
-        {
-            Console.WriteLine(hadUnfixableErrors ? "Some problems were automatically fixed." : "All problems were automatically fixed.");
-            remainingAutofixAttempts--;
-            goto Again;
-        }
-        else if (!interactiveMode)
-        {
-            if (hadFixableErrors)
-                Console.WriteLine("Auto-fixing seems to be stuck, not going to try further.");
-
-            Console.WriteLine();
-            failedRepoCount++;
-            continue;
-        }
-        else
-        {
-            Console.WriteLine();
-
-            if (hadFixableErrors)
+            // Handle verdict
+            if (noFailures)
             {
-                Console.WriteLine("Auto-fixing seems to be stuck, please resolve the above issues manually.");
+                Console.ForegroundColor = ConsoleColor.DarkGreen;
+                Console.WriteLine("PASS");
+                Console.ForegroundColor = defaultConsoleForegroundColor;
+                passedRepoCount++;
+            }
+            else if (hadFixableErrors && remainingAutofixAttempts > 0)
+            {
+                Console.WriteLine(hadUnfixableErrors ? "Some problems were automatically fixed." : "All problems were automatically fixed.");
+                remainingAutofixAttempts--;
+                validate = true;
+            }
+            else if (!interactiveMode)
+            {
+                if (hadFixableErrors)
+                    Console.WriteLine("Auto-fixing seems to be stuck, not going to try further.");
+
                 Console.WriteLine();
+                failedRepoCount++;
             }
-
-            remainingAutofixAttempts = maxAutofixAttempts;
-            Console.WriteLine("Fix the above issues and press enter to continue, S to skip, or Escape to abort...");
-            while (true)
+            else
             {
-                ConsoleKey key = Console.ReadKey(intercept: true).Key;
-                if (key == ConsoleKey.Enter)
+                Console.WriteLine();
+
+                if (hadFixableErrors)
                 {
-                    Console.Clear();
-                    goto Again;
-                }
-                else if (key == ConsoleKey.S)
-                {
+                    Console.WriteLine("Auto-fixing seems to be stuck, please resolve the above issues manually.");
                     Console.WriteLine();
-                    failedRepoCount++;
-                    break;
                 }
-                else if (key == ConsoleKey.Escape)
+
+                remainingAutofixAttempts = maxAutofixAttempts;
+                Console.WriteLine("Fix the above issues and press enter to continue, S to skip, or Escape to abort...");
+                switch (ReadPromptKey())
                 {
-                    Console.WriteLine("Aborting validation.");
-                    return 1;
+                    case ConsoleKey.Enter:
+                        Console.Clear();
+                        validate = true;
+                        break;
+                    case ConsoleKey.S:
+                        Console.WriteLine();
+                        failedRepoCount++;
+                        break;
+                    default:
+                        Console.WriteLine("Aborting validation.");
+                        return 1;
                 }
             }
         }
@@ -274,3 +271,13 @@ rootCommand.SetAction(parseResult =>
 
 var parseResult = rootCommand.Parse(args);
 return parseResult.Invoke();
+
+static ConsoleKey ReadPromptKey()
+{
+    while (true)
+    {
+        ConsoleKey key = Console.ReadKey(intercept: true).Key;
+        if (key is ConsoleKey.Enter or ConsoleKey.S or ConsoleKey.Escape)
+            return key;
+    }
+}
